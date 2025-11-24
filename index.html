@@ -26,14 +26,6 @@
        
        - SheetJS (Excel 匯出): https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js
          => 改為: <script src="xlsx.full.min.js"></script>
-
-    3. 藥師與藥品清單維護：
-       - 藥師名單與藥品清單預設儲存於 localStorage。
-       - 首次執行時會載入預設資料。
-       - 使用者可透過介面上的「管理」按鈕進行新增/刪除，或匯出/匯入 JSON 設定檔。
-
-    4. 草稿功能：
-       - 系統會以 `medSurveyDraft_{衛教編號}_{timestamp}` 為 Key 存入 localStorage。
     ========================================================================
     -->
 
@@ -198,6 +190,15 @@
             box-shadow: 0 0 0 2px rgba(0,86,179,0.1);
         }
 
+        /* 輸入群組 (用於藥師新增按鈕) */
+        .input-group {
+            display: flex;
+            gap: 8px;
+        }
+        .input-group select {
+            flex: 1;
+        }
+
         /* 錯誤狀態 */
         .error-msg {
             color: var(--danger);
@@ -205,7 +206,7 @@
             margin-top: 4px;
             display: none;
         }
-        .has-error input, .has-error select, .has-error canvas {
+        .has-error input, .has-error select, .has-error canvas, .has-error .drug-confirmed-area {
             border-color: var(--danger) !important;
             background-color: #fff8f8 !important;
         }
@@ -222,51 +223,69 @@
             cursor: pointer;
             margin-left: 10px;
         }
+        
+        .add-btn {
+            background: var(--tech-green);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 0 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .add-btn:hover { background: #218838; }
 
-        .list-container {
+        /* 藥品區塊 - 左右佈局 */
+        .drug-selection-layout {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .drug-left-col, .drug-right-col {
+            flex: 1;
+            min-width: 250px;
+        }
+        .drug-right-col {
+            display: flex;
+            flex-direction: column;
+        }
+        .drug-confirmed-area {
+            flex: 1;
+            border: 1px solid var(--input-border);
+            border-radius: var(--radius);
+            padding: 10px;
+            background: #fdfdfd;
+            min-height: 80px;
             display: flex;
             flex-wrap: wrap;
-            gap: 15px;
-            margin-top: 10px;
-        }
-
-        /* 自訂 Checkbox (藥品) */
-        .custom-checkbox-label {
-            display: flex;
-            align-items: center;
-            cursor: pointer;
-            user-select: none;
-            padding: 5px 10px;
-            border: 1px solid transparent;
-            border-radius: 20px;
-            transition: background 0.2s;
-        }
-        .custom-checkbox-label:hover { background: #f0f0f0; }
-
-        .custom-checkbox {
-            appearance: none;
-            width: 20px;
-            height: 20px;
-            border: 2px solid var(--tech-gray);
-            border-radius: 50%; /* 視覺為圓形但行為是多選 */
-            margin-right: 8px;
-            position: relative;
-            background: transparent;
-            cursor: pointer;
-        }
-
-        .custom-checkbox:checked {
-            border-color: transparent;
-            background: linear-gradient(135deg, var(--primary-blue), var(--tech-green));
+            gap: 8px;
+            align-content: flex-start;
         }
         
-        .custom-checkbox:checked::after {
-            content: '✓';
-            color: white;
-            position: absolute;
-            top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 12px;
+        /* 藥品標籤 Tag */
+        .selected-tag {
+            background-color: #e9ecef;
+            border: 1px solid #ced4da;
+            border-radius: 20px;
+            padding: 5px 12px;
+            font-size: 0.9em;
+            color: #495057;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+        .selected-tag:hover {
+            background-color: #dee2e6;
+        }
+        .selected-tag span.remove-x {
+            color: var(--danger);
+            font-weight: bold;
+            cursor: pointer;
+            margin-left: 2px;
+        }
+        .selected-tag span.remove-x:hover {
+            color: #bd2130;
         }
 
         /* 問卷區塊 */
@@ -336,6 +355,15 @@
             position: absolute;
             top: 50%; left: 50%;
             transform: translate(-50%, -50%);
+        }
+        
+        /* 一般 Checkbox (問卷其他選項用) */
+        .custom-checkbox-label {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+            padding: 5px 10px;
         }
 
         /* 追蹤提示 */
@@ -451,7 +479,7 @@
         @media print {
             body { background: white; padding: 0; }
             .container { box-shadow: none; max-width: 100%; padding: 0; margin: 0; }
-            .footer-actions, .lang-select, .manage-btn, .sig-controls { display: none !important; }
+            .footer-actions, .lang-select, .manage-btn, .sig-controls, .add-btn, .remove-x { display: none !important; }
             header { margin-bottom: 15px; padding-bottom: 5px; }
             h1 { font-size: 1.4em; }
             .survey-q { break-inside: avoid; border: 1px solid #eee; padding: 10px; margin-bottom: 10px; }
@@ -466,6 +494,7 @@
             .btn { width: 100%; justify-content: center; }
             .q-row { flex-direction: column; align-items: flex-start; }
             .q-label { margin-bottom: 5px; }
+            .drug-selection-layout { flex-direction: column; }
         }
     </style>
 </head>
@@ -553,7 +582,7 @@
             </div>
         </section>
 
-        <!-- 衛教藥師 -->
+        <!-- 衛教藥師 (修正重點 1) -->
         <section id="group-pharmacist">
             <h2 data-i18n="sectionPharmacist">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
@@ -562,9 +591,13 @@
             <div class="form-grid">
                 <div class="form-group">
                     <label><span data-i18n="pharmacistName">衛教藥師姓名</span> <span style="color:red">*</span></label>
-                    <select id="pharmacistName" name="pharmacistName" required>
-                        <!-- Dynamic options -->
-                    </select>
+                    <!-- 下拉選單 + 即時新增按鈕 -->
+                    <div class="input-group">
+                        <select id="pharmacistName" name="pharmacistName" required>
+                            <!-- Dynamic options populated by JS -->
+                        </select>
+                        <button type="button" class="add-btn" onclick="addPharmacistQuickly()" title="新增藥師">+</button>
+                    </div>
                     <div class="error-msg" data-i18n="errRequired">此欄位必填</div>
                 </div>
                 <div class="form-group">
@@ -578,14 +611,30 @@
             </div>
         </section>
 
-        <!-- 藥品選擇 -->
-        <section>
+        <!-- 藥品選擇 (修正重點 2) -->
+        <section id="group-drugs">
             <h2 data-i18n="sectionDrugs">
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="7" r="5"/><circle cx="17" cy="17" r="5"/><path d="M12 17h10"/><path d="M12 7H2"/></svg>
                 衛教藥品 <button type="button" class="manage-btn" onclick="openManager('drugs')" data-i18n="manageBtn">管理名單</button>
             </h2>
-            <div class="list-container" id="drugListContainer">
-                <!-- Dynamic Checkboxes -->
+            <div class="drug-selection-layout">
+                <!-- 左側：藥品清單選擇 -->
+                <div class="drug-left-col">
+                    <label style="font-weight:bold; display:block; margin-bottom:5px;">請選擇藥品 (可複選)</label>
+                    <select id="drugSelect" onchange="handleDrugSelection(this)" style="width:100%;">
+                        <option value="">-- 請選擇藥品加入 --</option>
+                        <!-- Dynamic Options -->
+                    </select>
+                </div>
+                
+                <!-- 右側：確認清單 -->
+                <div class="drug-right-col">
+                    <label style="font-weight:bold; display:block; margin-bottom:5px;">確認衛教品項</label>
+                    <div id="confirmedDrugList" class="drug-confirmed-area">
+                        <!-- Selected Tags appear here -->
+                    </div>
+                    <div class="error-msg" id="drugErrorMsg" style="display:none;" data-i18n="errRequired">請至少選擇一項藥品</div>
+                </div>
             </div>
         </section>
 
@@ -785,8 +834,13 @@
  */
 const STORAGE_KEY_PHARMACISTS = 'medSurvey_pharmacists';
 const STORAGE_KEY_DRUGS = 'medSurvey_drugs';
-const DEFAULT_PHARMACISTS = ["王大明", "李小美", "陳志豪", "林怡君"];
-const DEFAULT_DRUGS = ["Herceptin (Trastuzumab)", "Taxotere (Docetaxel)", "Alimta (Pemetrexed)", "Avastin (Bevacizumab)", "Oxalip (Oxaliplatin)", "TS-1 (Gimeracil/Oteracil/Tegafur)"];
+
+// 修正重點：更新預設藥師名單
+const DEFAULT_PHARMACISTS = ["史一良 藥師", "盧怡婷 藥師", "黃晨紘 藥師", "呂秉家 藥師", "林玉茹 藥師"];
+const DEFAULT_DRUGS = ["Herceptin (Trastuzumab)", "Taxotere (Docetaxel)", "Alimta (Pemetrexed)", "Avastin (Bevacizumab)", "Oxalip (Oxaliplatin)", "TS-1 (Gimeracil/Oteracil/Tegafur)", "Abraxane (Paclitaxel)", "Erbitux (Cetuximab)", "Vectibix (Panitumumab)", "Xeloda (Capecitabine)"];
+
+// 儲存已選藥品的陣列
+let selectedDrugList = [];
 
 // 多語系字典
 const i18n = {
@@ -1056,46 +1110,106 @@ function initSurveyRadios() {
 }
 
 /**
- * 藥師與藥品清單管理
+ * 藥師與藥品清單管理 (修正重點)
  */
 let currentMgrType = '';
 
 function loadManagerData() {
-    // Pharmacists
+    // 1. 載入藥師名單
     let pharmacists = JSON.parse(localStorage.getItem(STORAGE_KEY_PHARMACISTS));
     if (!pharmacists || pharmacists.length === 0) pharmacists = DEFAULT_PHARMACISTS;
     
     const pSelect = document.getElementById('pharmacistName');
     const currentVal = pSelect.value;
-    pSelect.innerHTML = '<option value="">-- Select --</option>';
+    pSelect.innerHTML = '<option value="">-- 請選擇藥師 --</option>';
     pharmacists.forEach(p => {
         const opt = document.createElement('option');
         opt.value = p; opt.textContent = p;
         pSelect.appendChild(opt);
     });
-    if(currentVal) pSelect.value = currentVal;
+    // 嘗試恢復之前選取的值
+    if(currentVal && pharmacists.includes(currentVal)) {
+        pSelect.value = currentVal;
+    }
 
-    // Drugs
+    // 2. 載入藥品下拉選單 (修正重點)
     let drugs = JSON.parse(localStorage.getItem(STORAGE_KEY_DRUGS));
     if (!drugs || drugs.length === 0) drugs = DEFAULT_DRUGS;
     
-    const dContainer = document.getElementById('drugListContainer');
-    // 保留已勾選狀態
-    const checkedDrugs = Array.from(document.querySelectorAll('input[name="drugs"]:checked')).map(el => el.value);
+    const dSelect = document.getElementById('drugSelect');
+    dSelect.innerHTML = '<option value="">-- 請選擇藥品加入 --</option>';
     
-    dContainer.innerHTML = '';
-    drugs.forEach((d, idx) => {
-        const isChecked = checkedDrugs.includes(d) ? 'checked' : '';
-        const html = `
-            <label class="custom-checkbox-label">
-                <input type="checkbox" name="drugs" value="${d}" class="custom-checkbox" ${isChecked}>
-                ${d}
-            </label>
-        `;
-        dContainer.insertAdjacentHTML('beforeend', html);
+    drugs.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d; opt.textContent = d;
+        dSelect.appendChild(opt);
     });
 }
 
+/**
+ * 藥師：即時新增功能
+ */
+function addPharmacistQuickly() {
+    const newName = prompt("請輸入新藥師姓名：");
+    if(newName && newName.trim()) {
+        const name = newName.trim();
+        let pharmacists = JSON.parse(localStorage.getItem(STORAGE_KEY_PHARMACISTS));
+        if (!pharmacists) pharmacists = DEFAULT_PHARMACISTS;
+        
+        if(!pharmacists.includes(name)) {
+            pharmacists.push(name);
+            localStorage.setItem(STORAGE_KEY_PHARMACISTS, JSON.stringify(pharmacists));
+            loadManagerData(); // 重新渲染選單
+            // 自動選取剛新增的藥師
+            document.getElementById('pharmacistName').value = name;
+            showToast(`已新增並選取：${name}`, "success");
+        } else {
+            showToast("該藥師已在名單中", "error");
+            document.getElementById('pharmacistName').value = name;
+        }
+    }
+}
+
+/**
+ * 藥品：選擇與清單顯示邏輯
+ */
+function handleDrugSelection(selectElement) {
+    const val = selectElement.value;
+    if(!val) return;
+
+    if(!selectedDrugList.includes(val)) {
+        selectedDrugList.push(val);
+        renderSelectedDrugs();
+        document.getElementById('drugErrorMsg').style.display = 'none'; // 隱藏錯誤訊息
+    }
+    
+    // 重置下拉選單回預設值，方便下次選擇
+    selectElement.value = "";
+}
+
+function removeDrug(drugName) {
+    selectedDrugList = selectedDrugList.filter(d => d !== drugName);
+    renderSelectedDrugs();
+}
+
+function renderSelectedDrugs() {
+    const container = document.getElementById('confirmedDrugList');
+    container.innerHTML = '';
+    
+    selectedDrugList.forEach(drug => {
+        const tag = document.createElement('div');
+        tag.className = 'selected-tag';
+        tag.innerHTML = `
+            ${drug}
+            <span class="remove-x" onclick="removeDrug('${drug}')">x</span>
+        `;
+        container.appendChild(tag);
+    });
+}
+
+/**
+ * 管理介面邏輯 (保留原功能)
+ */
 function openManager(type) {
     currentMgrType = type;
     const title = type === 'pharmacist' ? '管理藥師名單' : '管理藥品清單';
@@ -1186,8 +1300,6 @@ function initCanvas() {
     ctx = canvas.getContext('2d');
     
     const ratio = window.devicePixelRatio || 1;
-    
-    // 修正: 確保取得有效的寬高，避免 IndexSizeError
     const rect = canvas.getBoundingClientRect();
     const width = rect.width || canvas.offsetWidth || 300;
     const height = rect.height || canvas.offsetHeight || 200;
@@ -1231,7 +1343,6 @@ function startDraw(e) {
     const pos = getPos(e);
     ctx.beginPath();
     ctx.moveTo(pos.x, pos.y);
-    // 標記為已操作，移除錯誤
     document.getElementById('group-signature').classList.remove('has-error');
 }
 
@@ -1255,9 +1366,7 @@ function clearSignature() {
 }
 
 function isCanvasBlank() {
-    // 修正: 防止 Canvas 寬高為 0 時導致 IndexSizeError
     if (canvas.width === 0 || canvas.height === 0) return true;
-
     try {
         const pixelBuffer = new Uint32Array(
             ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer
@@ -1265,7 +1374,7 @@ function isCanvasBlank() {
         return !pixelBuffer.some(color => color !== 0);
     } catch (e) {
         console.warn("Canvas check failed:", e);
-        return true; // 發生錯誤時視為空白
+        return true;
     }
 }
 
@@ -1276,14 +1385,13 @@ function validateForm(checkSignature = true) {
     let isValid = true;
     let firstError = null;
 
-    // 清除舊錯誤
     document.querySelectorAll('.has-error').forEach(el => el.classList.remove('has-error'));
 
     // 必填檢查清單
     const requiredInputs = [
         { id: 'patientId', group: 'group-patientId' },
         { id: 'patientName', group: 'group-patientName' },
-        { id: 'phone', group: 'group-phone', pattern: /^[0-9+]{6,}$/ }, // 簡單電話驗證
+        { id: 'phone', group: 'group-phone', pattern: /^[0-9+]{6,}$/ },
         { id: 'pharmacistName', group: 'group-pharmacist' }
     ];
 
@@ -1297,6 +1405,17 @@ function validateForm(checkSignature = true) {
         }
     });
 
+    // 藥品檢查 (修正重點：改為檢查陣列)
+    if(selectedDrugList.length === 0) {
+        const drugContainer = document.getElementById('confirmedDrugList');
+        drugContainer.classList.add('has-error');
+        document.getElementById('drugErrorMsg').style.display = 'block';
+        isValid = false;
+        if(!firstError) firstError = drugContainer;
+    } else {
+        document.getElementById('drugErrorMsg').style.display = 'none';
+    }
+
     // 問卷 Radio 檢查
     const radioGroups = [
         'k1-pre', 'k1-post', 'k2-pre', 'k2-post', 'k3-pre', 'k3-post',
@@ -1306,7 +1425,6 @@ function validateForm(checkSignature = true) {
         const checked = document.querySelector(`input[name="${name}"]:checked`);
         if (!checked) {
             let container = null;
-            // 修正：僅針對認知度題目使用 rg- 前綴尋找容器
             const rgElement = document.getElementById(`rg-${name}`);
             if (rgElement) {
                 container = rgElement.closest('.survey-q');
@@ -1321,9 +1439,6 @@ function validateForm(checkSignature = true) {
                 container.classList.add('has-error');
                 isValid = false;
                 if(!firstError) firstError = container;
-            } else {
-                // 防呆：若找不到容器，不中斷程式，僅記錄
-                console.warn(`Validation: Container not found for ${name}`);
             }
         }
     });
@@ -1348,8 +1463,8 @@ function getFormData() {
     const formData = new FormData(form);
     const data = Object.fromEntries(formData.entries());
     
-    // 處理多選 Checkbox (Drugs)
-    data.drugs = Array.from(document.querySelectorAll('input[name="drugs"]:checked')).map(cb => cb.value);
+    // 修正重點：使用 selectedDrugList
+    data.drugs = selectedDrugList;
     
     // 簽名 Image
     data.signature = canvas.toDataURL('image/png');
@@ -1382,7 +1497,7 @@ function saveDraft() {
     a.download = `survey_draft_${data.patientId}.json`;
     a.click();
 
-    validateForm(false); // 不強制簽名，只標紅字
+    validateForm(false);
     showToast(i18n[currentLang].msgDraftSaved, "success");
 }
 
@@ -1417,10 +1532,13 @@ function fillForm(data) {
         if (data[r.name] == r.value) r.checked = true;
     });
 
+    // 修正重點：恢復藥品清單顯示
     if (data.drugs && Array.isArray(data.drugs)) {
-        document.querySelectorAll('input[name="drugs"]').forEach(cb => {
-            cb.checked = data.drugs.includes(cb.value);
-        });
+        selectedDrugList = data.drugs;
+        renderSelectedDrugs();
+    } else {
+        selectedDrugList = [];
+        renderSelectedDrugs();
     }
 
     document.getElementById('patientId').dispatchEvent(new Event('input'));
@@ -1462,6 +1580,11 @@ function resetForm() {
         document.querySelectorAll('.has-error').forEach(el => el.classList.remove('has-error'));
         toggleProxy(false);
         toggleCallback(false);
+        
+        // 重置藥品清單
+        selectedDrugList = [];
+        renderSelectedDrugs();
+        
         window.scrollTo(0,0);
         showToast("已重置", "success");
     });
@@ -1471,7 +1594,6 @@ function resetForm() {
  * 匯出實作
  */
 async function generatePDF() {
-    // 檢查程式庫是否載入
     if (!window.jspdf || !window.html2canvas) {
         showToast("PDF 模組未載入，請檢查網路或 CDN", "error");
         return;
@@ -1487,9 +1609,12 @@ async function generatePDF() {
             scale: 2,
             useCORS: true,
             ignoreElements: (element) => {
+                // 排除不需要列印的元素，包含新增的按鈕
                 return element.classList.contains('footer-actions') || 
                        element.classList.contains('lang-select') ||
-                       element.classList.contains('manage-btn');
+                       element.classList.contains('manage-btn') ||
+                       element.classList.contains('add-btn') ||
+                       element.classList.contains('remove-x');
             }
         });
 
@@ -1533,7 +1658,6 @@ function generateExcel() {
     try {
         const data = getFormData();
         
-        // 扁平化資料以便 Excel 顯示
         const flatData = {
             "衛教編號": data.eduId,
             "日期": data.surveyDate,
@@ -1545,7 +1669,7 @@ function generateExcel() {
             "電話": data.phone,
             "教育程度": data.education,
             "語言": data.eduLanguage,
-            "藥品": data.drugs.join(', '),
+            "藥品": data.drugs.join(', '), // 這裡的 data.drugs 已是陣列
             // 認知度
             "Q1-前": data['k1-pre'], "Q1-後": data['k1-post'],
             "Q2-前": data['k2-pre'], "Q2-後": data['k2-post'],
